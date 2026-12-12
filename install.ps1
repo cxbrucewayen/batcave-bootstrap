@@ -118,7 +118,10 @@ function Install-Batcave {
 
     # Same as home/dot_local/bin/cave.cmd.tmpl, so `cave` works before the first apply.
     $shim = "@echo off`nrem batcave: shim for the cave CLI (managed by chezmoi)`nnode `"$cave`" %*`n"
-    [IO.File]::WriteAllText((Join-Path $Bin 'cave.cmd'), $shim, [Text.Encoding]::ASCII)
+    # Only bootstrap the shim; afterwards chezmoi owns it (git may check templates out with CRLF).
+    if (-not (Test-Path (Join-Path $Bin 'cave.cmd'))) {
+        [IO.File]::WriteAllText((Join-Path $Bin 'cave.cmd'), $shim, [Text.Encoding]::ASCII)
+    }
 
     Say 'Unlocking the vault (master password)'
     node $cave unlock

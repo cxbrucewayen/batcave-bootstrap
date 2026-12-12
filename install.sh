@@ -249,7 +249,9 @@ fi
 WT=$(git -C "$(chezmoi source-path)" rev-parse --show-toplevel)
 [ -f "$WT/cli/cave.mjs" ] && [ -d "$WT/vault" ] ||
   die "这台电脑的 chezmoi 已经在管理另一个仓库（$WT），batcave 暂时不能和它共用"
-write_shim "$WT"
+# Only bootstrap the shim; afterwards chezmoi owns it (rewriting it would make chezmoi
+# think the user edited it, e.g. when umask makes chezmoi write 775 instead of 755).
+[ -e "$BIN/cave" ] || write_shim "$WT"
 
 say "解锁保险箱（需要主密码）"
 set +e
