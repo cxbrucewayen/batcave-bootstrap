@@ -225,23 +225,25 @@ ensure_gh
 ensure_chezmoi
 ensure_github_login
 
+# Role/device reach the chezmoi config template through env vars (see home/.chezmoi.toml.tmpl).
+[ -n "$ROLE" ] && export BATCAVE_ROLE="$ROLE"
+if [ -n "$DEVICE" ]; then
+  export BATCAVE_DEVICE="$DEVICE"
+elif ! has_tty && [ ! -f "$HOME/.config/chezmoi/chezmoi.toml" ]; then
+  export BATCAVE_DEVICE="$(hostname -s 2>/dev/null || hostname)"
+fi
+if [ -z "${BATCAVE_ROLE:-}" ] && ! has_tty && [ ! -f "$HOME/.config/chezmoi/chezmoi.toml" ]; then
+  die "没有终端可以提问。请加上 --role desktop|hub|compute|micro（可选 --device 名字）"
+fi
+
 SRC=$(chezmoi source-path 2>/dev/null || true)
 if [ -n "$SRC" ] && [ -d "$SRC" ]; then
   say "batcave 仓库已在本机，拉取最新版本"
   chezmoi git -- pull --ff-only --quiet || die "拉取失败（本机仓库有改动？）运行 cave status 查看"
+  chezmoi init || die "生成本机配置失败"
 else
-  if [ -z "$ROLE" ] && ! has_tty; then
-    die "没有终端可以提问。请加上 --role desktop|hub|compute|micro（可选 --device 名字）"
-  fi
-  init_args=()
-  [ -n "$ROLE" ] && init_args+=(--promptChoice "role=$ROLE")
-  if [ -n "$DEVICE" ]; then
-    init_args+=(--promptString "device=$DEVICE")
-  elif ! has_tty; then
-    init_args+=(--promptString "device=$(hostname -s 2>/dev/null || hostname)")
-  fi
   say "下载 batcave 仓库"
-  chezmoi init ${init_args[@]+"${init_args[@]}"} "$REPO" || die "下载 batcave 仓库失败"
+  chezmoi init "$REPO" || die "下载 batcave 仓库失败"
 fi
 
 WT=$(git -C "$(chezmoi source-path)" rev-parse --show-toplevel)

@@ -88,22 +88,25 @@ function Install-Batcave {
         gh auth setup-git -h github.com | Out-Null
     }
 
+    # Role/device reach the chezmoi config template through env vars (see home/.chezmoi.toml.tmpl).
+    $hasConfig = Test-Path (Join-Path $HOME '.config\chezmoi\chezmoi.toml')
+    if ($Role) { $env:BATCAVE_ROLE = $Role }
+    if ($Device) { $env:BATCAVE_DEVICE = $Device }
+    elseif ([Console]::IsInputRedirected -and -not $hasConfig) { $env:BATCAVE_DEVICE = $env:COMPUTERNAME }
+    if (-not $env:BATCAVE_ROLE -and [Console]::IsInputRedirected -and -not $hasConfig) {
+        throw 'No terminal to ask questions. Pass -Role desktop|hub|compute|micro (and optionally -Device name).'
+    }
+
     $src = (chezmoi source-path 2>$null)
     if ($src -and (Test-Path $src)) {
         Say 'batcave repo already on this PC, pulling the latest version'
         chezmoi git -- pull --ff-only --quiet
         if ($LASTEXITCODE -ne 0) { throw 'git pull failed (local changes?). Run: cave status' }
+        chezmoi init
+        if ($LASTEXITCODE -ne 0) { throw 'chezmoi init (regenerate config) failed' }
     } else {
-        if (-not $Role -and [Console]::IsInputRedirected) {
-            throw 'No terminal to ask questions. Pass -Role desktop|hub|compute|micro (and optionally -Device name).'
-        }
-        $initArgs = @('init')
-        if ($Role) { $initArgs += @('--promptChoice', "role=$Role") }
-        if ($Device) { $initArgs += @('--promptString', "device=$Device") }
-        elseif ([Console]::IsInputRedirected) { $initArgs += @('--promptString', "device=$env:COMPUTERNAME") }
-        $initArgs += $Repo
         Say 'Downloading the batcave repo'
-        & chezmoi @initArgs
+        chezmoi init $Repo
         if ($LASTEXITCODE -ne 0) { throw 'chezmoi init failed' }
     }
 
